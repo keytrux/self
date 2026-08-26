@@ -16,6 +16,7 @@ class Media extends Model
         'type',
         'path',
         'url',
+        'sort_order',
     ];
 
     public function recipe(): BelongsTo

@@ -115,7 +115,10 @@ class Recipe extends Model
 
     public function photos(): Collection
     {
-        return $this->media->where('type', 'photo')->values();
+        return $this->media
+            ->where('type', 'photo')
+            ->sortBy('sort_order')
+            ->values();
     }
 
     public function videos(): Collection
