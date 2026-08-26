@@ -126,28 +126,7 @@
             @error('video_files.*') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
         </div>
 
-        <div class="mt-6">
-            <label class="block text-sm font-medium text-gray-700 mb-1">Фотографии</label>
-
-            @if ($recipe->photos()->isNotEmpty())
-                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-3">
-                    @foreach ($recipe->photos() as $photo)
-                        <div class="relative">
-                            <img src="{{ asset('storage/' . $photo->path) }}" alt="" class="w-full h-32 object-contain rounded-lg">
-                            <label class="absolute bottom-1 left-1 rounded bg-white/80 px-2 py-1 text-xs text-gray-800 cursor-pointer">
-                                <input type="checkbox" name="remove_photos[]" value="{{ $photo->id }}" class="mr-1">
-                                Удалить
-                            </label>
-                        </div>
-                    @endforeach
-                </div>
-            @endif
-
-            <input type="file" name="photos[]" multiple accept="image/*"
-                   class="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-blue-500 focus:ring-blue-500">
-            @error('photos') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
-            @error('photos.*') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
-        </div>
+        @include('partials.photo-uploader', ['photos' => $recipe->photos()])
 
         <div class="mt-6">
             <label class="block text-sm font-medium text-gray-700 mb-1">Заметки</label>

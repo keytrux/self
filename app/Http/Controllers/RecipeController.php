@@ -8,6 +8,7 @@ use App\Models\Recipe;
 use App\Support\IngredientResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -71,7 +72,7 @@ class RecipeController extends Controller
         return view('recipes.create', compact('products', 'categories'));
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request): Response
     {
         $validated = $request->validate($this->rules());
 
@@ -93,6 +94,11 @@ class RecipeController extends Controller
         $this->saveIngredients($recipe, $ingredients);
         $this->saveMedia($recipe, $validated, $request);
         $this->savePhotos($recipe, $request);
+
+        if ($request->wantsJson()) {
+            session()->flash('success', 'Рецепт создан.');
+            return response()->json(['redirect' => route('recipes.show', $recipe)]);
+        }
 
         return redirect()
             ->route('recipes.show', $recipe)
@@ -134,7 +140,7 @@ class RecipeController extends Controller
         return view('recipes.edit', compact('recipe', 'products', 'categories'));
     }
 
-    public function update(Request $request, Recipe $recipe): RedirectResponse
+    public function update(Request $request, Recipe $recipe): Response
     {
         abort_unless($recipe->isManagedBy(auth()->user()), 403);
 
@@ -176,6 +182,11 @@ class RecipeController extends Controller
         }
 
         $this->savePhotos($recipe, $request);
+
+        if ($request->wantsJson()) {
+            session()->flash('success', 'Рецепт обновлён.');
+            return response()->json(['redirect' => route('recipes.show', $recipe)]);
+        }
 
         return redirect()
             ->route('recipes.show', $recipe)
@@ -300,6 +311,8 @@ class RecipeController extends Controller
             'video_files.*' => ['nullable', 'file', 'mimetypes:video/mp4,application/mp4,video/webm,video/ogg,video/quicktime,video/x-msvideo,video/x-matroska', 'max:51200'],
             'photos' => ['nullable', 'array'],
             'photos.*' => ['nullable', 'file', 'image', 'mimes:jpeg,png,jpg,gif,webp', 'max:10240'],
+            'photo_order' => ['nullable', 'array'],
+            'photo_order.*' => ['nullable', 'string'],
             'remove_photos' => ['nullable', 'array'],
             'remove_photos.*' => ['nullable', 'integer'],
             'remove_videos' => ['nullable', 'array'],
@@ -345,11 +358,46 @@ class RecipeController extends Controller
 
     protected function savePhotos(Recipe $recipe, Request $request): void
     {
-        foreach ($request->file('photos', []) as $photo) {
-            $recipe->media()->create([
-                'type' => 'photo',
-                'path' => $photo->store('recipe-photos', 'public'),
-            ]);
+        $order = $request->input('photo_order', []);
+        $files = $request->file('photos', []);
+
+        if (empty($order)) {
+            $max = (int) $recipe->media()->where('type', 'photo')->max('sort_order');
+            foreach ($files as $file) {
+                $max++;
+                $recipe->media()->create([
+                    'type' => 'photo',
+                    'path' => $file->store('recipe-photos', 'public'),
+                    'sort_order' => $max,
+                ]);
+            }
+
+            return;
+        }
+
+        foreach ($order as $position => $token) {
+            $token = (string) $token;
+
+            if (is_numeric($token)) {
+                $photo = $recipe->media()->where('type', 'photo')->find((int) $token);
+                if ($photo) {
+                    $photo->update(['sort_order' => $position]);
+                }
+
+                continue;
+            }
+
+            if (str_starts_with($token, 'new-')) {
+                $index = (int) substr($token, 4);
+                $file = $files[$index - 1] ?? null;
+                if ($file) {
+                    $recipe->media()->create([
+                        'type' => 'photo',
+                        'path' => $file->store('recipe-photos', 'public'),
+                        'sort_order' => $position,
+                    ]);
+                }
+            }
         }
     }
 }
