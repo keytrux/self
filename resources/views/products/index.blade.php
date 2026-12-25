@@ -16,8 +16,10 @@
         <div class="relative">
             <input type="text" name="search" value="{{ request('search') }}" placeholder="Поиск по названию, бренду или штрихкоду..."
                    id="products-search"
-                   class="w-full rounded-lg border border-gray-300 px-4 py-2 pr-24 focus:border-blue-500 focus:ring-blue-500"
+                   class="w-full rounded-lg border border-gray-300 px-4 py-2 pr-48 focus:border-blue-500 focus:ring-blue-500"
                    data-search-input autocomplete="off">
+            <button type="button" data-search-clear aria-label="Очистить поиск"
+                    class="absolute right-36 top-1.5 rounded-lg px-2 py-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 {{ request('search') ? '' : 'hidden' }}">×</button>
             <button type="button" id="scan-barcode-button"
                     class="absolute right-2 top-1.5 rounded-lg bg-gray-100 px-3 py-1 text-sm text-gray-700 hover:bg-gray-200">
                 📷 Сканировать

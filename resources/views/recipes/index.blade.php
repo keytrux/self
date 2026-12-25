@@ -16,8 +16,10 @@
         <div class="relative">
             <input type="text" name="search" value="{{ request('search') }}" placeholder="Поиск по названию..."
                    id="recipes-search"
-                   class="w-full rounded-lg border border-gray-300 px-4 py-2 focus:border-blue-500 focus:ring-blue-500"
+                   class="w-full rounded-lg border border-gray-300 px-4 py-2 pr-16 focus:border-blue-500 focus:ring-blue-500"
                    data-search-input autocomplete="off">
+            <button type="button" data-search-clear aria-label="Очистить поиск"
+                    class="absolute right-9 top-1.5 rounded-lg px-2 py-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 {{ request('search') ? '' : 'hidden' }}">×</button>
             <span class="absolute right-3 top-2.5 text-gray-400">🔍</span>
         </div>
         @foreach (request()->except(['search', 'page']) as $key => $value)

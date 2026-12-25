@@ -8,9 +8,12 @@
         <h1 class="text-2xl font-bold mt-2">Редактировать рецепт</h1>
     </div>
 
-    <form method="POST" action="{{ route('recipes.update', $recipe) }}" enctype="multipart/form-data" class="bg-white rounded-lg shadow p-6 max-w-3xl">
+    <form method="POST" action="{{ route('recipes.update', $recipe) }}" enctype="multipart/form-data"
+          data-draft-key="recipe-edit-{{ $recipe->id }}"
+          class="bg-white rounded-lg shadow p-6 max-w-3xl">
         @csrf
         @method('PUT')
+        @include('partials.form-draft-ui')
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div class="sm:col-span-2">
@@ -64,12 +67,18 @@
                         'product_name' => $ing->product?->name ?? '',
                         'amount' => $ing->amount,
                         'unit' => $ing->unit,
+                        'calories' => $ing->product?->calories,
+                        'protein' => $ing->product?->protein,
+                        'fat' => $ing->product?->fat,
+                        'carbs' => $ing->product?->carbs,
                     ])
                     ->toArray();
             @endphp
             @include('partials.ingredient-rows', ['ingredients' => $ingredients])
             @error('ingredients') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
         </div>
+
+        @include('partials.nutrition-summary', ['nutritionMode' => 'recipe'])
 
         <div class="mt-6">
             <label class="block text-sm font-medium text-gray-700 mb-1">Ссылки на источник</label>
@@ -142,7 +151,7 @@
             @error('instructions') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
         </div>
 
-        <div class="mt-6 flex items-center gap-3">
+        <div class="sticky bottom-0 z-20 -mx-6 -mb-6 mt-6 flex items-center gap-3 border-t border-gray-200 bg-white/95 px-6 py-3 backdrop-blur sm:static sm:mx-0 sm:mb-0 sm:border-0 sm:bg-transparent sm:p-0">
             <button type="submit" class="rounded-lg bg-blue-600 px-6 py-2 text-white hover:bg-blue-700">
                 Сохранить изменения
             </button>

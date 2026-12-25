@@ -109,11 +109,20 @@
 
         <div class="bg-white rounded-lg shadow p-5">
             <h2 class="text-sm font-semibold text-gray-500 mb-3">Рассчитать порцию</h2>
-            <div class="flex items-center gap-2 mb-4">
+            <div class="flex items-center gap-2 mb-3">
                 <input type="number" id="portion-weight" step="0.01" min="0" placeholder="Вес порции, г"
                        class="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-blue-500 focus:ring-blue-500">
-                <button type="button" onclick="calculatePortion()"
+                <button type="button" id="portion-calculate"
                         class="whitespace-nowrap rounded-lg bg-gray-900 px-4 py-2 text-white hover:bg-gray-700">Рассчитать</button>
+            </div>
+            <div class="mb-4 flex flex-wrap items-center gap-2">
+                <span class="text-xs text-gray-500">Быстрый выбор:</span>
+                @foreach ([50, 100, 150, 200] as $preset)
+                    <button type="button" data-portion-preset="{{ $preset }}"
+                            class="rounded-full border border-gray-300 bg-white px-3 py-1 text-xs text-gray-700 hover:bg-gray-50">
+                        {{ $preset }} г
+                    </button>
+                @endforeach
             </div>
             <div id="portion-result" class="hidden text-sm">
                 <div class="grid grid-cols-4 gap-2 text-center">
@@ -214,12 +223,19 @@
             fat: {{ $preparation->fatPer100() }},
             carbs: {{ $preparation->carbsPer100() }},
         };
+        const PORTION_STORAGE_KEY = 'kbju.portionWeight';
+        const portionWeightInput = document.getElementById('portion-weight');
+        const portionResult = document.getElementById('portion-result');
 
         function calculatePortion() {
-            const weight = parseFloat(document.getElementById('portion-weight').value);
-            const result = document.getElementById('portion-result');
+            if (!portionWeightInput || !portionResult) {
+                return;
+            }
+
+            const weight = parseFloat(String(portionWeightInput.value).replace(',', '.'));
 
             if (!weight || weight <= 0) {
+                portionResult.classList.add('hidden');
                 return;
             }
 
@@ -227,7 +243,37 @@
             document.getElementById('portion-protein').textContent = (per100.protein * weight / 100).toFixed(1);
             document.getElementById('portion-fat').textContent = (per100.fat * weight / 100).toFixed(1);
             document.getElementById('portion-carbs').textContent = (per100.carbs * weight / 100).toFixed(1);
-            result.classList.remove('hidden');
+            portionResult.classList.remove('hidden');
+
+            try {
+                localStorage.setItem(PORTION_STORAGE_KEY, String(weight));
+            } catch (e) {
+                // localStorage may be unavailable
+            }
+        }
+
+        if (portionWeightInput) {
+            portionWeightInput.addEventListener('input', calculatePortion);
+
+            document.getElementById('portion-calculate')?.addEventListener('click', calculatePortion);
+
+            document.querySelectorAll('[data-portion-preset]').forEach((button) => {
+                button.addEventListener('click', () => {
+                    portionWeightInput.value = button.dataset.portionPreset;
+                    calculatePortion();
+                    portionWeightInput.focus();
+                });
+            });
+
+            try {
+                const savedWeight = localStorage.getItem(PORTION_STORAGE_KEY);
+                if (savedWeight && !portionWeightInput.value) {
+                    portionWeightInput.value = savedWeight;
+                    calculatePortion();
+                }
+            } catch (e) {
+                // localStorage may be unavailable
+            }
         }
     </script>
 @endsection

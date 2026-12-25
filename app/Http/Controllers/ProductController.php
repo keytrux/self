@@ -31,7 +31,7 @@ class ProductController extends Controller
             })
             ->orderBy('name')
             ->limit(20)
-            ->get(['id', 'name', 'brand', 'calories']);
+            ->get(['id', 'name', 'brand', 'calories', 'protein', 'fat', 'carbs']);
 
         return response()->json($products);
     }
