@@ -13,7 +13,7 @@
         <input type="file" id="photo-input" name="photos[]" multiple accept="image/*" class="hidden">
     </div>
 
-    <p class="mt-2 text-xs text-gray-400">Перетащите фото мышью, чтобы изменить порядок. Первое фото будет главным.</p>
+    <p class="mt-2 text-xs text-gray-400">Перетащите фото мышью в любое место, чтобы изменить порядок. Первое фото будет главным.</p>
 
     <div id="photo-list" class="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-3"></div>
 
@@ -39,25 +39,67 @@
             items.push({ id: p.id, file: null, url: p.url });
         });
 
+        const placeholder = document.createElement('div');
+        placeholder.className = 'h-1 bg-blue-500 rounded my-1';
+        placeholder.style.display = 'none';
+
+        function getDragAfterIndex(y) {
+            const cards = Array.prototype.slice.call(list.querySelectorAll('.photo-card'));
+            for (let i = 0; i < cards.length; i++) {
+                const rect = cards[i].getBoundingClientRect();
+                if (y < rect.top + rect.height / 2) {
+                    return i;
+                }
+            }
+            return cards.length;
+        }
+
+        function showPlaceholder(afterIndex) {
+            const cards = Array.prototype.slice.call(list.querySelectorAll('.photo-card'));
+            if (afterIndex >= cards.length) {
+                list.appendChild(placeholder);
+            } else {
+                list.insertBefore(placeholder, cards[afterIndex]);
+            }
+            placeholder.style.display = '';
+        }
+
+        function clearPlaceholder() {
+            if (placeholder.parentNode) placeholder.parentNode.removeChild(placeholder);
+        }
+
+        function moveTo(from, to) {
+            let target = to;
+            if (from < target) target--;
+            const moved = items.splice(from, 1)[0];
+            items.splice(target, 0, moved);
+            render();
+        }
+
         function render() {
             list.innerHTML = '';
             items.forEach(function (item, index) {
                 const card = document.createElement('div');
-                card.className = 'relative border rounded-lg p-1 bg-white';
+                card.className = 'photo-card relative border rounded-lg p-1 bg-white cursor-move hover:border-blue-500';
                 card.draggable = true;
 
                 const img = document.createElement('img');
                 img.src = item.url;
                 img.alt = '';
-                img.className = 'w-full h-32 object-contain rounded';
+                img.className = 'w-full h-32 object-contain rounded pointer-events-none';
                 card.appendChild(img);
+
+                const grip = document.createElement('div');
+                grip.className = 'absolute top-1 left-1 text-gray-400 text-xs select-none pointer-events-none';
+                grip.textContent = '⠿';
+                card.appendChild(grip);
 
                 const rm = document.createElement('button');
                 rm.type = 'button';
                 rm.textContent = '✕';
                 rm.title = 'Удалить';
                 rm.className = 'absolute top-1 right-1 bg-white/90 rounded px-1.5 text-red-600 hover:bg-red-100';
-                rm.addEventListener('click', function () { removeItem(index); });
+                rm.addEventListener('click', function (e) { e.stopPropagation(); removeItem(index); });
                 card.appendChild(rm);
 
                 const left = document.createElement('button');
@@ -65,7 +107,7 @@
                 left.textContent = '←';
                 left.title = 'Левее';
                 left.className = 'absolute bottom-1 left-1 bg-white/90 rounded px-1.5 text-gray-700 hover:bg-gray-100';
-                left.addEventListener('click', function () { move(index, -1); });
+                left.addEventListener('click', function (e) { e.stopPropagation(); move(index, -1); });
                 card.appendChild(left);
 
                 const right = document.createElement('button');
@@ -73,24 +115,19 @@
                 right.textContent = '→';
                 right.title = 'Правее';
                 right.className = 'absolute bottom-1 right-1 bg-white/90 rounded px-1.5 text-gray-700 hover:bg-gray-100';
-                right.addEventListener('click', function () { move(index, 1); });
+                right.addEventListener('click', function (e) { e.stopPropagation(); move(index, 1); });
                 card.appendChild(right);
 
                 card.addEventListener('dragstart', function (e) {
                     dragIndex = index;
                     e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('text/plain', String(index));
+                    card.classList.add('opacity-40');
                 });
-                card.addEventListener('dragover', function (e) {
-                    e.preventDefault();
-                    e.dataTransfer.dropEffect = 'move';
-                });
-                card.addEventListener('drop', function (e) {
-                    e.preventDefault();
-                    if (dragIndex === null || dragIndex === index) return;
-                    const moved = items.splice(dragIndex, 1)[0];
-                    items.splice(index, 0, moved);
+                card.addEventListener('dragend', function () {
+                    card.classList.remove('opacity-40');
                     dragIndex = null;
-                    render();
+                    clearPlaceholder();
                 });
 
                 list.appendChild(card);
@@ -134,10 +171,19 @@
             }
         });
 
-        list.addEventListener('dragover', function (e) { e.preventDefault(); });
+        list.addEventListener('dragover', function (e) {
+            e.preventDefault();
+            if (dragIndex === null) return;
+            showPlaceholder(getDragAfterIndex(e.clientY));
+        });
         list.addEventListener('drop', function (e) {
             e.preventDefault();
-            if (dragIndex !== null) return;
+            if (dragIndex === null) return;
+            const from = dragIndex;
+            const afterIndex = getDragAfterIndex(e.clientY);
+            dragIndex = null;
+            clearPlaceholder();
+            moveTo(from, afterIndex);
         });
 
         form.addEventListener('submit', function (e) {
