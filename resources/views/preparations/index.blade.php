@@ -8,7 +8,13 @@
     </div>
 
     @if ($preparations->isEmpty())
-        <p class="text-gray-500">Приготовлений пока нет.</p>
+        <div class="bg-white rounded-lg shadow p-6 text-center">
+            <p class="text-gray-500 mb-4">Приготовлений пока нет. Откройте рецепт и создайте первое приготовление.</p>
+            <a href="{{ route('recipes.index') }}"
+               class="inline-flex items-center rounded-lg bg-blue-600 px-4 py-2 text-white hover:bg-blue-700">
+                К рецептам
+            </a>
+        </div>
     @else
         <div class="space-y-3">
             @foreach ($preparations as $preparation)

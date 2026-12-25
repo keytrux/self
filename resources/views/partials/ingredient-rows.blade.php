@@ -34,6 +34,11 @@
     const PRODUCT_SEARCH_URL = @json(route('products.search'));
 
     function initIngredientProductSearch(row) {
+        if (row.dataset.searchInitialized === '1') {
+            return;
+        }
+        row.dataset.searchInitialized = '1';
+
         const input = row.querySelector('.ingredient-product-search');
         const hidden = row.querySelector('.ingredient-product-id');
         const suggestions = row.querySelector('.ingredient-product-suggestions');
@@ -46,6 +51,24 @@
         let timer = null;
         let activeIndex = -1;
 
+        function clearRowKbju() {
+            delete row.dataset.calories;
+            delete row.dataset.protein;
+            delete row.dataset.fat;
+            delete row.dataset.carbs;
+        }
+
+        function applyRowKbju(product) {
+            row.dataset.calories = product.calories ?? '';
+            row.dataset.protein = product.protein ?? '';
+            row.dataset.fat = product.fat ?? '';
+            row.dataset.carbs = product.carbs ?? '';
+        }
+
+        function notifyIngredientChange() {
+            row.dispatchEvent(new Event('ingredient-changed', { bubbles: true }));
+        }
+
         function render(items) {
             suggestions.innerHTML = '';
 
@@ -56,9 +79,11 @@
             newButton.addEventListener('click', () => {
                 hidden.value = 'new';
                 input.value = '';
+                clearRowKbju();
                 newFields.classList.remove('hidden');
                 suggestions.classList.add('hidden');
                 suggestions.innerHTML = '';
+                notifyIngredientChange();
                 input.focus();
             });
             suggestions.appendChild(newButton);
@@ -80,19 +105,21 @@
                     <span class="text-gray-900">${product.name}${product.brand ? ' <span class="text-gray-500">— ' + product.brand + '</span>' : ''}</span>
                     <span class="text-xs text-gray-400 whitespace-nowrap">${Number(product.calories).toFixed(1)} ккал</span>
                 `;
-                button.addEventListener('click', () => selectProduct(product.id, product.name));
+                button.addEventListener('click', () => selectProduct(product));
                 suggestions.appendChild(button);
             });
 
             activeIndex = -1;
         }
 
-        function selectProduct(id, name) {
-            hidden.value = id;
-            input.value = name;
+        function selectProduct(product) {
+            hidden.value = product.id;
+            input.value = product.name;
+            applyRowKbju(product);
             newFields.classList.add('hidden');
             suggestions.classList.add('hidden');
             suggestions.innerHTML = '';
+            notifyIngredientChange();
             input.focus();
         }
 
@@ -118,6 +145,8 @@
         input.addEventListener('input', () => {
             if (hidden.value !== 'new' && hidden.value !== '') {
                 hidden.value = '';
+                clearRowKbju();
+                notifyIngredientChange();
             }
 
             clearTimeout(timer);
@@ -203,6 +232,11 @@
             }
         });
 
+        delete clone.dataset.calories;
+        delete clone.dataset.protein;
+        delete clone.dataset.fat;
+        delete clone.dataset.carbs;
+
         const newFields = clone.querySelector('.new-product-fields');
         if (newFields) {
             newFields.classList.add('hidden');
@@ -222,6 +256,7 @@
     function addIngredientRow() {
         const container = document.getElementById('ingredients-container');
         container.prepend(makeIngredientRow());
+        container.dispatchEvent(new Event('ingredient-changed', { bubbles: true }));
     }
 
     function removeIngredientRow(button) {
@@ -229,6 +264,7 @@
         const rows = container.querySelectorAll('.ingredient-row');
         if (rows.length > 1) {
             button.closest('.ingredient-row').remove();
+            container.dispatchEvent(new Event('ingredient-changed', { bubbles: true }));
         }
     }
 

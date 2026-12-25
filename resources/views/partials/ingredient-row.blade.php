@@ -3,9 +3,23 @@
     $isNew = ($ingredient['product_id'] ?? old("ingredients.{$index}.product_id")) === 'new';
     $productVal = old("ingredients.{$index}.product_id", $ingredient['product_id'] ?? null);
     $productName = old("ingredients.{$index}.product_name", $ingredient['product_name'] ?? '');
+
+    $selectedProduct = ! $isNew && $productVal && isset($products)
+        ? $products->firstWhere('id', (int) $productVal)
+        : null;
+    $rowKbju = [
+        'calories' => $ingredient['calories'] ?? $selectedProduct?->calories,
+        'protein' => $ingredient['protein'] ?? $selectedProduct?->protein,
+        'fat' => $ingredient['fat'] ?? $selectedProduct?->fat,
+        'carbs' => $ingredient['carbs'] ?? $selectedProduct?->carbs,
+    ];
 @endphp
 
-<div class="ingredient-row grid grid-cols-12 gap-3 items-start">
+<div class="ingredient-row grid grid-cols-12 gap-3 items-start"
+     data-calories="{{ $rowKbju['calories'] ?? '' }}"
+     data-protein="{{ $rowKbju['protein'] ?? '' }}"
+     data-fat="{{ $rowKbju['fat'] ?? '' }}"
+     data-carbs="{{ $rowKbju['carbs'] ?? '' }}">
     <div class="col-span-12 sm:col-span-6">
         <label class="block text-xs font-medium text-gray-500 mb-1">
             Продукт @if ($required)<span class="text-red-500">*</span>@endif

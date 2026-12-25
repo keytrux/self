@@ -33,6 +33,8 @@
         let items = [];
         let removedIds = [];
         let dragIndex = null;
+        let compressionPromises = [];
+        let submitting = false;
 
         const existing = @json($existingData);
         existing.forEach(function (p) {
@@ -153,9 +155,31 @@
         function addFiles(fileList) {
             Array.prototype.forEach.call(fileList, function (file) {
                 if (!file.type || file.type.indexOf('image/') !== 0) return;
-                items.push({ id: null, file: file, url: URL.createObjectURL(file) });
+
+                const item = { id: null, file: file, url: URL.createObjectURL(file) };
+                items.push(item);
+                render();
+
+                const compress = typeof window.compressImageFile === 'function'
+                    ? window.compressImageFile(file)
+                    : Promise.resolve(file);
+
+                const promise = compress.then(function (compressed) {
+                    if (!compressed || compressed === file || items.indexOf(item) === -1) return;
+                    const oldUrl = item.url;
+                    item.file = compressed;
+                    item.url = URL.createObjectURL(compressed);
+                    if (oldUrl) URL.revokeObjectURL(oldUrl);
+                    render();
+                }).catch(function () {
+                    // Keep original file when compression fails.
+                });
+
+                compressionPromises.push(promise);
+                promise.then(function () {
+                    compressionPromises = compressionPromises.filter(function (p) { return p !== promise; });
+                });
             });
-            render();
         }
 
         dropzone.addEventListener('click', function () { input.click(); });
@@ -188,46 +212,58 @@
 
         form.addEventListener('submit', function (e) {
             e.preventDefault();
+            if (submitting) return;
+            submitting = true;
 
-            if (items.length === 0 && removedIds.length === 0) {
-                form.submit();
-                return;
+            const submitWithPhotos = function () {
+                if (items.length === 0 && removedIds.length === 0) {
+                    form.submit();
+                    return;
+                }
+
+                const fd = new FormData(form);
+                fd.delete('photos[]');
+                fd.delete('photo_order[]');
+                fd.delete('remove_photos[]');
+
+                let counter = 0;
+                items.forEach(function (item) {
+                    if (item.id !== null) {
+                        fd.append('photo_order[]', String(item.id));
+                    } else {
+                        counter++;
+                        fd.append('photos[]', item.file, item.file.name);
+                        fd.append('photo_order[]', 'new-' + counter);
+                    }
+                });
+                removedIds.forEach(function (id) {
+                    fd.append('remove_photos[]', String(id));
+                });
+
+                fetch(form.action, {
+                    method: form.method,
+                    body: fd,
+                    credentials: 'same-origin',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+                }).then(function (response) {
+                    if (response.ok) {
+                        return response.json().then(function (data) {
+                            window.location.href = (data && data.redirect) ? data.redirect : form.action;
+                        });
+                    }
+                    submitting = false;
+                    form.submit();
+                }).catch(function () {
+                    submitting = false;
+                    form.submit();
+                });
+            };
+
+            if (compressionPromises.length > 0) {
+                Promise.all(compressionPromises.slice()).then(submitWithPhotos);
+            } else {
+                submitWithPhotos();
             }
-
-            const fd = new FormData(form);
-            fd.delete('photos[]');
-            fd.delete('photo_order[]');
-            fd.delete('remove_photos[]');
-
-            let counter = 0;
-            items.forEach(function (item) {
-                if (item.id !== null) {
-                    fd.append('photo_order[]', String(item.id));
-                } else {
-                    counter++;
-                    fd.append('photos[]', item.file, item.file.name);
-                    fd.append('photo_order[]', 'new-' + counter);
-                }
-            });
-            removedIds.forEach(function (id) {
-                fd.append('remove_photos[]', String(id));
-            });
-
-            fetch(form.action, {
-                method: form.method,
-                body: fd,
-                credentials: 'same-origin',
-                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
-            }).then(function (response) {
-                if (response.ok) {
-                    return response.json().then(function (data) {
-                        window.location.href = (data && data.redirect) ? data.redirect : form.action;
-                    });
-                }
-                form.submit();
-            }).catch(function () {
-                form.submit();
-            });
         });
 
         render();
