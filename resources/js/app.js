@@ -11,17 +11,71 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function initDebouncedSearch() {
-    const inputs = document.querySelectorAll('[data-debounce-submit]');
-    inputs.forEach((input) => {
+    document.querySelectorAll('[data-search-form]').forEach((form) => {
+        const input = form.querySelector('[data-search-input]');
+        const target = form.dataset.resultsTarget
+            ? document.querySelector(form.dataset.resultsTarget)
+            : null;
+
+        if (!input || !target) {
+            return;
+        }
+
         let timer = null;
+        let controller = null;
+
+        const runSearch = () => {
+            const url = new URL(form.action, window.location.origin);
+            const params = new URLSearchParams();
+
+            new FormData(form).forEach((value, key) => {
+                if (typeof value === 'string' && value !== '') {
+                    params.append(key, value);
+                }
+            });
+
+            params.delete('page');
+            url.search = params.toString();
+
+            if (controller) {
+                controller.abort();
+            }
+            controller = new AbortController();
+
+            fetch(url, {
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'text/html',
+                },
+                signal: controller.signal,
+            })
+                .then((response) => {
+                    if (!response.ok) {
+                        throw new Error('Search request failed');
+                    }
+
+                    return response.text();
+                })
+                .then((html) => {
+                    target.innerHTML = html;
+                    window.history.replaceState({}, '', url);
+                })
+                .catch((error) => {
+                    if (error.name !== 'AbortError') {
+                        // Keep the current results if the request failed.
+                    }
+                });
+        };
+
         input.addEventListener('input', () => {
             clearTimeout(timer);
-            timer = setTimeout(() => {
-                const form = document.querySelector(input.dataset.debounceSubmit);
-                if (form) {
-                    form.submit();
-                }
-            }, 300);
+            timer = setTimeout(runSearch, 300);
+        });
+
+        form.addEventListener('submit', (event) => {
+            event.preventDefault();
+            clearTimeout(timer);
+            runSearch();
         });
     });
 }

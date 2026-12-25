@@ -54,6 +54,10 @@ class ProductController extends Controller
             ->paginate(20)
             ->withQueryString();
 
+        if ($request->ajax()) {
+            return view('products._results', compact('products'));
+        }
+
         return view('products.index', compact('products'));
     }
 
