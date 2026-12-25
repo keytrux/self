@@ -32,6 +32,7 @@ Route::middleware('auth')->group(function () {
     Route::match(['put', 'patch'], 'recipes/{recipe}', [RecipeController::class, 'update'])->name('recipes.update');
     Route::delete('recipes/{recipe}', [RecipeController::class, 'destroy'])->name('recipes.destroy');
 
+    Route::get('preparations', [PreparationController::class, 'index'])->name('preparations.index');
     Route::get('recipes/{recipe}/preparations/create', [PreparationController::class, 'create'])->name('preparations.create');
     Route::post('recipes/{recipe}/preparations', [PreparationController::class, 'store'])->name('preparations.store');
     Route::get('preparations/{preparation}/edit', [PreparationController::class, 'edit'])->name('preparations.edit');

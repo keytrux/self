@@ -58,6 +58,10 @@ class RecipeController extends Controller
 
         $categories = Category::query()->orderBy('name')->get();
 
+        if ($request->ajax()) {
+            return view('recipes._results', compact('recipes'));
+        }
+
         return view(
             'recipes.index',
             compact('recipes', 'categories', 'activeStatus', 'sort', 'categoryId', 'favoritesOnly', 'totalCount', 'cookedCount')

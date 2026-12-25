@@ -18,6 +18,7 @@
             <a href="{{ route('recipes.index') }}" class="text-gray-600 hover:text-gray-900">Рецепты</a>
             <a href="{{ route('products.index') }}" class="text-gray-600 hover:text-gray-900">Продукты</a>
             @auth
+                <a href="{{ route('preparations.index') }}" class="text-gray-600 hover:text-gray-900">Приготовления</a>
                 @if (auth()->user()->is_admin)
                     <a href="{{ route('categories.index') }}" class="text-gray-600 hover:text-gray-900">Категории</a>
                 @endif

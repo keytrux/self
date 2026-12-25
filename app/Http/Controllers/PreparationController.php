@@ -14,6 +14,19 @@ use Illuminate\View\View;
 
 class PreparationController extends Controller
 {
+    public function index(): View
+    {
+        $preparations = Preparation::query()
+            ->visibleToUser(auth()->id())
+            ->with(['recipe', 'ingredients.product', 'media'])
+            ->orderByDesc('prepared_at')
+            ->orderByDesc('id')
+            ->paginate(12)
+            ->withQueryString();
+
+        return view('preparations.index', compact('preparations'));
+    }
+
     public function create(Recipe $recipe): View
     {
         abort_unless($recipe->isVisibleTo(auth()->user()), 404);
