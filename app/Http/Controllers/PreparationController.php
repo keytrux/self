@@ -68,9 +68,7 @@ class PreparationController extends Controller
             'notes' => $validated['notes'] ?? null,
         ]);
 
-        foreach ($ingredients as $ingredient) {
-            $preparation->ingredients()->create($ingredient);
-        }
+        $this->saveIngredients($preparation, $ingredients);
 
         $this->saveMedia($preparation, $validated, $request);
 
@@ -135,9 +133,7 @@ class PreparationController extends Controller
         ]);
 
         $preparation->ingredients()->delete();
-        foreach ($ingredients as $ingredient) {
-            $preparation->ingredients()->create($ingredient);
-        }
+        $this->saveIngredients($preparation, $ingredients);
 
         $preparation->media()->whereIn('type', ['link', 'video'])->delete();
 
@@ -171,6 +167,19 @@ class PreparationController extends Controller
         return redirect()
             ->route('recipes.show', $recipe)
             ->with('success', 'Приготовление удалено.');
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $ingredients
+     */
+    protected function saveIngredients(Preparation $preparation, array $ingredients): void
+    {
+        foreach (array_values($ingredients) as $order => $ingredient) {
+            $preparation->ingredients()->create([
+                ...$ingredient,
+                'sort_order' => $order,
+            ]);
+        }
     }
 
     /**

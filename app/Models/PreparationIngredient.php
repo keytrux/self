@@ -15,6 +15,7 @@ class PreparationIngredient extends Model
         'product_id',
         'amount',
         'unit',
+        'sort_order',
         'calories',
         'protein',
         'fat',

@@ -41,7 +41,9 @@ class Preparation extends Model
 
     public function ingredients(): HasMany
     {
-        return $this->hasMany(PreparationIngredient::class);
+        return $this->hasMany(PreparationIngredient::class)
+            ->orderBy('sort_order')
+            ->orderBy('id');
     }
 
     public function media(): HasMany

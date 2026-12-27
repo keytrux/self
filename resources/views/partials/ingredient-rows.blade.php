@@ -10,6 +10,12 @@
     }
 @endphp
 
+<p class="mb-2 text-xs text-gray-400">
+    Порядок: стрелки <span class="font-medium text-gray-500">↑</span> <span class="font-medium text-gray-500">↓</span>
+    или перетаскивание за <span class="font-medium text-gray-500">⠿</span> на компьютере.
+    Новый ингредиент добавляется в начало списка.
+</p>
+
 <div id="ingredients-container" class="space-y-3">
     @foreach ($iterations as $index => $ingredient)
         @include('partials.ingredient-row', [
@@ -20,6 +26,7 @@
         ])
     @endforeach
 </div>
+<p class="sr-only" data-ingredient-reorder-status aria-live="polite"></p>
 
 <template id="ingredient-row-template">
     @include('partials.ingredient-row', [
@@ -202,7 +209,277 @@
         });
     }
 
+    function getIngredientRows(container) {
+        if (!container) {
+            return [];
+        }
+
+        return Array.from(container.children).filter((el) => el.classList.contains('ingredient-row'));
+    }
+
+    function renumberIngredientRows(container) {
+        getIngredientRows(container).forEach((row, index) => {
+            row.querySelectorAll('[name^="ingredients["]').forEach((el) => {
+                const name = el.getAttribute('name');
+                if (!name) {
+                    return;
+                }
+                el.setAttribute('name', name.replace(/^ingredients\[\d+\]/, `ingredients[${index}]`));
+            });
+        });
+    }
+
+    function updateIngredientReorderControls(container) {
+        if (!container) {
+            return;
+        }
+
+        const rows = getIngredientRows(container);
+        rows.forEach((row, index) => {
+            const up = row.querySelector('[data-move-ingredient="up"]');
+            const down = row.querySelector('[data-move-ingredient="down"]');
+            const remove = row.querySelector('[data-remove-ingredient]');
+            const isFirst = index === 0;
+            const isLast = index === rows.length - 1;
+            const isOnly = rows.length <= 1;
+
+            if (up) {
+                up.disabled = isFirst;
+                up.title = isFirst ? 'Ингредиент уже первый' : 'Переместить выше';
+            }
+            if (down) {
+                down.disabled = isLast;
+                down.title = isLast ? 'Ингредиент уже последний' : 'Переместить ниже';
+            }
+            if (remove) {
+                remove.disabled = isOnly;
+                remove.title = isOnly ? 'Должен остаться хотя бы один ингредиент' : 'Удалить ингредиент';
+            }
+        });
+    }
+
+    function refreshIngredientRows(container) {
+        renumberIngredientRows(container);
+        updateIngredientReorderControls(container);
+    }
+
+    window.refreshIngredientRows = refreshIngredientRows;
+
+    function highlightIngredientRow(row) {
+        row.style.backgroundColor = '#eff6ff';
+        row.style.boxShadow = '0 0 0 2px #93c5fd';
+        window.setTimeout(() => {
+            row.style.backgroundColor = '';
+            row.style.boxShadow = '';
+        }, 450);
+    }
+
+    function announceIngredientMove(row, rows) {
+        const status = document.querySelector('[data-ingredient-reorder-status]');
+        if (!status) {
+            return;
+        }
+
+        const index = rows.indexOf(row);
+        if (index === -1) {
+            return;
+        }
+
+        const search = row.querySelector('.ingredient-product-search');
+        const newName = row.querySelector('[name$="[new_name]"]');
+        const name = String((search && search.value) || (newName && newName.value) || '').trim() || 'Ингредиент';
+        status.textContent = `${name}: позиция ${index + 1} из ${rows.length}`;
+    }
+
+    function moveIngredientRow(row, direction) {
+        const container = row ? row.parentElement : null;
+        if (!container) {
+            return;
+        }
+
+        const rows = getIngredientRows(container);
+        const index = rows.indexOf(row);
+        const targetIndex = index + direction;
+        if (index === -1 || targetIndex < 0 || targetIndex >= rows.length) {
+            return;
+        }
+
+        const hadFocus = row.contains(document.activeElement);
+        const reference = direction < 0 ? rows[targetIndex] : (rows[targetIndex + 1] || null);
+        container.insertBefore(row, reference);
+
+        refreshIngredientRows(container);
+        highlightIngredientRow(row);
+        announceIngredientMove(row, getIngredientRows(container));
+        container.dispatchEvent(new Event('ingredient-changed', { bubbles: true }));
+
+        if (hadFocus) {
+            const preferred = row.querySelector(`[data-move-ingredient="${direction < 0 ? 'up' : 'down'}"]`);
+            const fallback = row.querySelector(`[data-move-ingredient="${direction < 0 ? 'down' : 'up'}"]`);
+            const target = (preferred && !preferred.disabled) ? preferred : fallback;
+            if (target && !target.disabled) {
+                target.focus({ preventScroll: true });
+            }
+        }
+    }
+
+    function initIngredientReordering(container) {
+        if (!container || container.dataset.reorderInitialized === '1') {
+            return;
+        }
+        container.dataset.reorderInitialized = '1';
+
+        let draggedRow = null;
+        let placeholder = null;
+
+        function clearPlaceholder() {
+            if (placeholder && placeholder.parentNode) {
+                placeholder.parentNode.removeChild(placeholder);
+            }
+        }
+
+        function clearDragState() {
+            if (draggedRow) {
+                draggedRow.style.opacity = '';
+                draggedRow.style.boxShadow = '';
+            }
+            draggedRow = null;
+            clearPlaceholder();
+        }
+
+        container.addEventListener('click', (event) => {
+            if (!(event.target instanceof Element)) {
+                return;
+            }
+
+            const moveButton = event.target.closest('[data-move-ingredient]');
+            if (moveButton) {
+                if (moveButton.disabled) {
+                    return;
+                }
+                const row = moveButton.closest('.ingredient-row');
+                if (!row) {
+                    return;
+                }
+                const direction = moveButton.dataset.moveIngredient === 'up' ? -1 : 1;
+                moveIngredientRow(row, direction);
+                return;
+            }
+
+            const removeButton = event.target.closest('[data-remove-ingredient]');
+            if (removeButton) {
+                if (removeButton.disabled) {
+                    return;
+                }
+                removeIngredientRow(removeButton);
+            }
+        });
+
+        container.addEventListener('dragstart', (event) => {
+            if (!(event.target instanceof Element)) {
+                return;
+            }
+
+            const handle = event.target.closest('.ingredient-drag-handle');
+            if (!handle || !container.contains(handle)) {
+                return;
+            }
+
+            const row = handle.closest('.ingredient-row');
+            if (!row) {
+                return;
+            }
+
+            draggedRow = row;
+            if (event.dataTransfer) {
+                event.dataTransfer.effectAllowed = 'move';
+                try {
+                    event.dataTransfer.setData('text/plain', 'ingredient');
+                    event.dataTransfer.setDragImage(row, 24, 24);
+                } catch (e) {
+                    // Ignore setDragImage/setData errors in older browsers.
+                }
+            }
+
+            row.style.opacity = '0.45';
+            row.style.boxShadow = '0 0 0 2px #93c5fd';
+        });
+
+        container.addEventListener('dragover', (event) => {
+            if (!draggedRow) {
+                return;
+            }
+
+            event.preventDefault();
+            if (event.dataTransfer) {
+                event.dataTransfer.dropEffect = 'move';
+            }
+
+            const rows = getIngredientRows(container).filter((row) => row !== draggedRow);
+            let targetRow = null;
+            for (const row of rows) {
+                const rect = row.getBoundingClientRect();
+                if (event.clientY < rect.top + rect.height / 2) {
+                    targetRow = row;
+                    break;
+                }
+            }
+
+            if (!placeholder) {
+                placeholder = document.createElement('div');
+                placeholder.className = 'h-1.5 rounded-full bg-blue-500/70 mx-1';
+                placeholder.dataset.ingredientDropPlaceholder = '1';
+            }
+
+            if (targetRow) {
+                if (placeholder.parentNode !== container || placeholder.nextElementSibling !== targetRow) {
+                    container.insertBefore(placeholder, targetRow);
+                }
+            } else if (container.lastElementChild !== placeholder) {
+                container.appendChild(placeholder);
+            }
+        });
+
+        container.addEventListener('drop', (event) => {
+            if (!draggedRow) {
+                return;
+            }
+
+            event.preventDefault();
+
+            const movedRow = draggedRow;
+            if (placeholder && placeholder.parentNode === container) {
+                container.insertBefore(movedRow, placeholder);
+            }
+
+            clearDragState();
+            refreshIngredientRows(container);
+            highlightIngredientRow(movedRow);
+            announceIngredientMove(movedRow, getIngredientRows(container));
+            container.dispatchEvent(new Event('ingredient-changed', { bubbles: true }));
+        });
+
+        container.addEventListener('dragend', clearDragState);
+
+        container.addEventListener('dragleave', (event) => {
+            if (!draggedRow) {
+                return;
+            }
+
+            const related = event.relatedTarget;
+            if (!(related instanceof Node) || !container.contains(related)) {
+                clearPlaceholder();
+            }
+        });
+    }
+
     function initIngredientRows() {
+        const container = document.getElementById('ingredients-container');
+        if (container) {
+            refreshIngredientRows(container);
+            initIngredientReordering(container);
+        }
+
         document.querySelectorAll('.ingredient-row').forEach((row) => {
             initIngredientProductSearch(row);
         });
@@ -255,17 +532,48 @@
 
     function addIngredientRow() {
         const container = document.getElementById('ingredients-container');
+        if (!container) {
+            return;
+        }
+
         container.prepend(makeIngredientRow());
+        refreshIngredientRows(container);
         container.dispatchEvent(new Event('ingredient-changed', { bubbles: true }));
     }
 
     function removeIngredientRow(button) {
         const container = document.getElementById('ingredients-container');
-        const rows = container.querySelectorAll('.ingredient-row');
-        if (rows.length > 1) {
-            button.closest('.ingredient-row').remove();
-            container.dispatchEvent(new Event('ingredient-changed', { bubbles: true }));
+        if (!container || !button) {
+            return;
         }
+
+        const rows = getIngredientRows(container);
+        if (rows.length <= 1) {
+            return;
+        }
+
+        const row = button.closest('.ingredient-row');
+        if (!row || !container.contains(row)) {
+            return;
+        }
+
+        const index = rows.indexOf(row);
+        const hadFocus = row.contains(document.activeElement);
+        row.remove();
+        refreshIngredientRows(container);
+
+        if (hadFocus) {
+            const remaining = getIngredientRows(container);
+            const nextRow = remaining[Math.min(index, remaining.length - 1)];
+            const target = nextRow
+                ? (nextRow.querySelector('[data-move-ingredient]:not(:disabled)') || nextRow.querySelector('[data-remove-ingredient]:not(:disabled)'))
+                : null;
+            if (target) {
+                target.focus({ preventScroll: true });
+            }
+        }
+
+        container.dispatchEvent(new Event('ingredient-changed', { bubbles: true }));
     }
 
     document.addEventListener('DOMContentLoaded', () => {
