@@ -269,6 +269,7 @@ function initFormDrafts() {
 
         form.addEventListener('input', scheduleSave);
         form.addEventListener('change', scheduleSave);
+        form.addEventListener('ingredient-changed', scheduleSave);
 
         form.addEventListener('submit', () => {
             submitting = true;
@@ -433,6 +434,10 @@ function restoreDraftForm(form, draft) {
                 newFields.classList.toggle('hidden', !hidden || hidden.value !== 'new');
             }
         });
+
+        if (typeof window.refreshIngredientRows === 'function') {
+            window.refreshIngredientRows(ingredientsContainer);
+        }
     }
 
     if (draft.media && typeof draft.media === 'object') {

@@ -15,14 +15,18 @@
     ];
 @endphp
 
-<div class="ingredient-row grid grid-cols-12 gap-3 items-start"
+<div class="ingredient-row grid grid-cols-12 gap-3 items-start rounded-xl border border-gray-200 bg-gray-50/70 p-3 transition duration-300 md:p-4"
      data-calories="{{ $rowKbju['calories'] ?? '' }}"
      data-protein="{{ $rowKbju['protein'] ?? '' }}"
      data-fat="{{ $rowKbju['fat'] ?? '' }}"
      data-carbs="{{ $rowKbju['carbs'] ?? '' }}">
-    <div class="col-span-12 sm:col-span-6">
-        <label class="block text-xs font-medium text-gray-500 mb-1">
-            Продукт @if ($required)<span class="text-red-500">*</span>@endif
+    <div class="col-span-12 md:col-span-5">
+        <label class="flex h-5 items-center gap-1.5 text-xs font-medium text-gray-500 mb-1">
+            <span class="ingredient-drag-handle hidden md:inline-flex h-5 w-5 shrink-0 cursor-grab select-none items-center justify-center rounded text-base leading-none text-gray-400 hover:bg-gray-200 hover:text-gray-600 active:cursor-grabbing"
+                  draggable="true"
+                  title="Перетащите, чтобы изменить порядок"
+                  aria-hidden="true">⠿</span>
+            <span>Продукт @if ($required)<span class="text-red-500">*</span>@endif</span>
         </label>
         <div class="relative">
             <input type="text"
@@ -43,8 +47,8 @@
         @enderror
     </div>
 
-    <div class="col-span-4 sm:col-span-2">
-        <label class="block text-xs font-medium text-gray-500 mb-1">
+    <div class="col-span-6 md:col-span-2">
+        <label class="flex h-5 items-center text-xs font-medium text-gray-500 mb-1">
             Кол-во @if ($required)<span class="text-red-500">*</span>@endif
         </label>
         <input type="number" step="0.01" min="0.01" name="ingredients[{{ $index }}][amount]"
@@ -56,8 +60,8 @@
         @enderror
     </div>
 
-    <div class="col-span-3 sm:col-span-2">
-        <label class="block text-xs font-medium text-gray-500 mb-1">Ед.</label>
+    <div class="col-span-6 md:col-span-2">
+        <label class="flex h-5 items-center text-xs font-medium text-gray-500 mb-1">Ед.</label>
         <select name="ingredients[{{ $index }}][unit]"
                 class="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-blue-500 focus:ring-blue-500">
             @foreach (['g' => 'г', 'ml' => 'мл', 'шт' => 'шт'] as $unitValue => $unitLabel)
@@ -69,16 +73,32 @@
         </select>
     </div>
 
-    <div class="col-span-1 sm:col-span-2">
-        <label class="block text-xs font-medium text-gray-500 mb-1">&nbsp;</label>
-        <button type="button" onclick="removeIngredientRow(this)"
-                class="text-gray-400 hover:text-red-600 text-xl leading-none px-1">
-            &times;
-        </button>
+    <div class="col-span-12 md:col-span-3">
+        <label class="hidden md:flex h-5 items-center text-xs font-medium text-gray-500 mb-1">Порядок</label>
+        <div class="flex items-center gap-2 md:justify-end">
+            <button type="button" data-move-ingredient="up"
+                    title="Переместить выше"
+                    aria-label="Переместить ингредиент выше"
+                    class="inline-flex h-10 flex-1 items-center justify-center gap-1 rounded-lg border border-gray-300 bg-white px-2 text-sm font-medium text-gray-600 shadow-sm transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-gray-100 disabled:text-gray-300 disabled:shadow-none disabled:hover:border-gray-200 disabled:hover:bg-gray-100 disabled:hover:text-gray-300 md:h-9 md:w-9 md:flex-none md:px-0">
+                <span aria-hidden="true">↑</span><span class="md:hidden">Выше</span>
+            </button>
+            <button type="button" data-move-ingredient="down"
+                    title="Переместить ниже"
+                    aria-label="Переместить ингредиент ниже"
+                    class="inline-flex h-10 flex-1 items-center justify-center gap-1 rounded-lg border border-gray-300 bg-white px-2 text-sm font-medium text-gray-600 shadow-sm transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-gray-100 disabled:text-gray-300 disabled:shadow-none disabled:hover:border-gray-200 disabled:hover:bg-gray-100 disabled:hover:text-gray-300 md:h-9 md:w-9 md:flex-none md:px-0">
+                <span aria-hidden="true">↓</span><span class="md:hidden">Ниже</span>
+            </button>
+            <button type="button" data-remove-ingredient
+                    title="Удалить ингредиент"
+                    aria-label="Удалить ингредиент"
+                    class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-transparent text-xl leading-none text-gray-400 transition hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-gray-400 md:h-9 md:w-9">
+                &times;
+            </button>
+        </div>
     </div>
 
     <div class="col-span-12 new-product-fields {{ $isNew ? '' : 'hidden' }}">
-        <div class="rounded-lg bg-gray-50 border border-gray-200 p-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <div class="rounded-lg bg-white border border-gray-200 p-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
             <div class="col-span-2 sm:col-span-1">
                 <label class="block text-xs font-medium text-gray-500 mb-1">Название *</label>
                 <input type="text" name="ingredients[{{ $index }}][new_name]"

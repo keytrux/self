@@ -44,7 +44,9 @@ class Recipe extends Model
 
     public function ingredients(): HasMany
     {
-        return $this->hasMany(RecipeIngredient::class)->orderBy('sort_order');
+        return $this->hasMany(RecipeIngredient::class)
+            ->orderBy('sort_order')
+            ->orderBy('id');
     }
 
     public function preparations(): HasMany
