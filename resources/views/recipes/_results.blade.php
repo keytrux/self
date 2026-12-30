@@ -30,9 +30,11 @@
                     </div>
 
                     <div class="mt-2 flex flex-wrap items-center gap-2 text-sm">
-                        <span class="rounded-full bg-gray-100 px-2 py-0.5 text-gray-700">
-                            {{ $recipe->isCooked() ? '✓ Приготовлено' : '📝 Хочу приготовить' }}
-                        </span>
+                        @auth
+                            <span class="rounded-full bg-gray-100 px-2 py-0.5 text-gray-700">
+                                {{ $recipe->isCooked() ? '✓ Приготовлено' : '📝 Хочу приготовить' }}
+                            </span>
+                        @endauth
                         @if ($recipe->category)
                             <span class="rounded-full bg-gray-100 px-2 py-0.5 text-gray-700">
                                 {{ $recipe->category->name }}
@@ -43,18 +45,20 @@
                         @endif
                     </div>
 
-                    <div class="mt-auto pt-4 text-sm text-gray-500">
-                        @if ($last)
-                            <div class="flex justify-between">
-                                <span>Последнее приготовление: {{ $last->prepared_at->format('d.m.Y') }}</span>
-                                <span class="font-medium text-gray-700">
-                                    {{ number_format($last->caloriesPer100(), 0, '.', ' ') }} ккал / 100 г
-                                </span>
-                            </div>
-                        @else
-                            <span>Приготовлений ещё не было</span>
-                        @endif
-                    </div>
+                    @auth
+                        <div class="mt-auto pt-4 text-sm text-gray-500">
+                            @if ($last)
+                                <div class="flex justify-between">
+                                    <span>Последнее приготовление: {{ $last->prepared_at->format('d.m.Y') }}</span>
+                                    <span class="font-medium text-gray-700">
+                                        {{ number_format($last->caloriesPer100(), 0, '.', ' ') }} ккал / 100 г
+                                    </span>
+                                </div>
+                            @else
+                                <span>Приготовлений ещё не было</span>
+                            @endif
+                        </div>
+                    @endauth
                 </div>
             </div>
         @endforeach

@@ -32,7 +32,7 @@ class RecipeController extends Controller
             ->with([
                 'media',
                 'category',
-                'preparations' => fn ($query) => $query->visibleToUser($userId)->with('ingredients.product'),
+                'preparations' => fn ($query) => $query->forUser($userId)->with('ingredients.product'),
             ])
             ->when($request->filled('search'), function ($query) use ($request) {
                 $search = trim($request->string('search'));
@@ -42,8 +42,11 @@ class RecipeController extends Controller
             ->when($favoritesOnly && $userId, fn ($query) => $query->whereHas('favoritedByUsers', fn ($q) => $q->whereKey($userId)))
             ->when(
                 $activeStatus === 'cooked',
-                fn ($query) => $query->has('preparations'),
-                fn ($query) => $query->when($activeStatus === 'to_cook', fn ($q) => $q->whereDoesntHave('preparations')),
+                fn ($query) => $query->whereHas('preparations', fn ($q) => $q->forUser($userId)),
+                fn ($query) => $query->when(
+                    $activeStatus === 'to_cook',
+                    fn ($q) => $q->whereDoesntHave('preparations', fn ($preparations) => $preparations->forUser($userId)),
+                ),
             )
             ->when(
                 $sort === 'name',
@@ -54,7 +57,10 @@ class RecipeController extends Controller
             ->withQueryString();
 
         $totalCount = Recipe::query()->visibleToUser($userId)->count();
-        $cookedCount = Recipe::query()->visibleToUser($userId)->has('preparations')->count();
+        $cookedCount = Recipe::query()
+            ->visibleToUser($userId)
+            ->whereHas('preparations', fn ($query) => $query->forUser($userId))
+            ->count();
 
         $categories = Category::query()->orderBy('name')->get();
 
@@ -117,7 +123,7 @@ class RecipeController extends Controller
             'category',
             'ingredients.product',
             'preparations' => fn ($query) => $query
-                ->visibleToUser(auth()->id())
+                ->forUser(auth()->id())
                 ->with('ingredients.product')
                 ->orderByDesc('prepared_at'),
             'media',

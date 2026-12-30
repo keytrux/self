@@ -11,9 +11,11 @@
                 @if ($recipe->isShared())
                     <span class="rounded-full bg-blue-50 px-3 py-1 text-sm text-blue-700">🌐 Публичный</span>
                 @endif
-                <span class="rounded-full bg-gray-100 px-3 py-1 text-sm text-gray-700">
-                    {{ $recipe->isCooked() ? '✓ Приготовлено' : '📝 Хочу приготовить' }}
-                </span>
+                @auth
+                    <span class="rounded-full bg-gray-100 px-3 py-1 text-sm text-gray-700">
+                        {{ $recipe->isCooked() ? '✓ Приготовлено' : '📝 Хочу приготовить' }}
+                    </span>
+                @endauth
                 @if ($recipe->category)
                     <span class="rounded-full bg-gray-100 px-3 py-1 text-sm text-gray-700">{{ $recipe->category->name }}</span>
                 @endif
@@ -198,21 +200,23 @@
         </div>
     @endif
 
-    <div class="bg-white rounded-lg shadow p-5">
-        <h2 class="text-sm font-semibold text-gray-500 mb-3">История приготовлений</h2>
+    @auth
+        <div class="bg-white rounded-lg shadow p-5">
+            <h2 class="text-sm font-semibold text-gray-500 mb-3">История приготовлений</h2>
 
-        @if ($recipe->preparations->isEmpty())
-            <p class="text-gray-500 text-sm">Приготовлений ещё не было.</p>
-        @else
-            <div class="space-y-2">
-                @foreach ($recipe->preparations as $preparation)
-                    <a href="{{ route('preparations.show', $preparation) }}"
-                       class="flex items-center justify-between rounded-lg border border-gray-100 px-4 py-3 hover:bg-gray-50">
-                        <span class="font-medium text-gray-800">{{ $preparation->prepared_at->format('d.m.Y') }}</span>
-                        <span class="text-gray-600">{{ number_format($preparation->caloriesPer100(), 0, '.', ' ') }} ккал / 100 г</span>
-                    </a>
-                @endforeach
-            </div>
-        @endif
-    </div>
+            @if ($recipe->preparations->isEmpty())
+                <p class="text-gray-500 text-sm">У вас ещё нет приготовлений.</p>
+            @else
+                <div class="space-y-2">
+                    @foreach ($recipe->preparations as $preparation)
+                        <a href="{{ route('preparations.show', $preparation) }}"
+                           class="flex items-center justify-between rounded-lg border border-gray-100 px-4 py-3 hover:bg-gray-50">
+                            <span class="font-medium text-gray-800">{{ $preparation->prepared_at->format('d.m.Y') }}</span>
+                            <span class="text-gray-600">{{ number_format($preparation->caloriesPer100(), 0, '.', ' ') }} ккал / 100 г</span>
+                        </a>
+                    @endforeach
+                </div>
+            @endif
+        </div>
+    @endauth
 @endsection

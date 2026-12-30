@@ -440,6 +440,106 @@ class RecipeCatalogTest extends TestCase
             ->assertDontSee('Готовил');
     }
 
+    public function test_recipe_statuses_are_personal_for_each_user_and_guest(): void
+    {
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+
+        $recipe = Recipe::create([
+            'user_id' => null,
+            'name' => 'Общий рецепт для проверки статусов',
+            'is_public' => true,
+        ]);
+
+        Preparation::create([
+            'recipe_id' => $recipe->id,
+            'user_id' => $owner->id,
+            'prepared_at' => '2026-08-10',
+            'total_weight' => 500,
+        ]);
+
+        // Владелец приготовления видит свой статус и дату.
+        $this->actingAs($owner)
+            ->get('/')
+            ->assertOk()
+            ->assertSee('Хочу приготовить (0)')
+            ->assertSee('Приготовлено (1)')
+            ->assertSee('10.08.2026');
+
+        $this->actingAs($owner)
+            ->get('/?status=cooked')
+            ->assertOk()
+            ->assertSee($recipe->name);
+
+        // Другой пользователь не видит чужое приготовление в статусах и фильтрах.
+        $this->actingAs($other)
+            ->get('/')
+            ->assertOk()
+            ->assertSee('Хочу приготовить (1)')
+            ->assertSee('Приготовлено (0)')
+            ->assertSee('Приготовлений ещё не было')
+            ->assertDontSee('10.08.2026');
+
+        $this->actingAs($other)
+            ->get('/?status=cooked')
+            ->assertOk()
+            ->assertDontSee($recipe->name);
+
+        $this->actingAs($other)
+            ->get('/?status=to_cook')
+            ->assertOk()
+            ->assertSee($recipe->name);
+
+        $this->actingAs($other)
+            ->get("/recipes/{$recipe->id}")
+            ->assertOk()
+            ->assertSee('У вас ещё нет приготовлений')
+            ->assertDontSee('10.08.2026');
+
+        // Гость не видит личные статусы и историю приготовлений.
+        auth()->logout();
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee($recipe->name)
+            ->assertDontSee('Хочу приготовить')
+            ->assertDontSee('Приготовлено')
+            ->assertDontSee('10.08.2026');
+
+        $this->get('/?status=cooked')
+            ->assertOk()
+            ->assertDontSee($recipe->name);
+
+        $this->get("/recipes/{$recipe->id}")
+            ->assertOk()
+            ->assertSee($recipe->name)
+            ->assertDontSee('Хочу приготовить')
+            ->assertDontSee('Приготовлено')
+            ->assertDontSee('История приготовлений')
+            ->assertDontSee('10.08.2026');
+    }
+
+    public function test_preparations_without_owner_are_not_public(): void
+    {
+        $user = User::factory()->create();
+        $recipe = Recipe::create([
+            'user_id' => null,
+            'name' => 'Общий рецепт',
+            'is_public' => true,
+        ]);
+
+        $preparation = Preparation::create([
+            'recipe_id' => $recipe->id,
+            'user_id' => null,
+            'prepared_at' => '2026-08-10',
+            'total_weight' => 500,
+        ]);
+
+        $this->actingAs($user)->get("/preparations/{$preparation->id}")->assertNotFound();
+        $this->get("/preparations/{$preparation->id}")->assertNotFound();
+        $this->actingAs($user)->get('/')->assertSee('Приготовлено (0)');
+    }
+
     public function test_password_reset_link_and_reset(): void
     {
         $user = User::factory()->create(['email' => 'reset@example.com']);

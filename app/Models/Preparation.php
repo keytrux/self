@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\UserScoped;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -27,6 +28,28 @@ class Preparation extends Model
             'prepared_at' => 'date',
             'total_weight' => 'float',
         ];
+    }
+
+    /**
+     * Приготовления всегда личные: гостю и другому пользователю они не видны.
+     */
+    public function scopeForUser(Builder $query, ?int $userId = null): Builder
+    {
+        if ($userId === null) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->where('user_id', $userId);
+    }
+
+    public function scopeVisibleToUser(Builder $query, ?int $userId = null): Builder
+    {
+        return $this->scopeForUser($query, $userId);
+    }
+
+    public function isVisibleTo(?User $user): bool
+    {
+        return $this->isOwnedBy($user);
     }
 
     public function recipe(): BelongsTo
