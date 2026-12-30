@@ -16,9 +16,11 @@
         <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center gap-x-5 gap-y-2">
             <a href="{{ route('recipes.index') }}" class="font-semibold text-gray-800 hover:text-gray-600">КБЖУ</a>
             <a href="{{ route('recipes.index') }}" class="text-gray-600 hover:text-gray-900">Рецепты</a>
-            <a href="{{ route('products.index') }}" class="text-gray-600 hover:text-gray-900">Продукты</a>
             @auth
                 <a href="{{ route('preparations.index') }}" class="text-gray-600 hover:text-gray-900">Приготовления</a>
+            @endauth
+            <a href="{{ route('products.index') }}" class="text-gray-600 hover:text-gray-900">Продукты</a>
+            @auth
                 @if (auth()->user()->is_admin)
                     <a href="{{ route('categories.index') }}" class="text-gray-600 hover:text-gray-900">Категории</a>
                 @endif

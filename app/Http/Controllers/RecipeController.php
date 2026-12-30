@@ -26,6 +26,13 @@ class RecipeController extends Controller
         $favoritesOnly = $request->boolean('favorites');
 
         $userId = auth()->id();
+        $isAdmin = auth()->user()?->is_admin ?? false;
+        $visibility = $isAdmin
+            ? match ($request->string('visibility')->toString()) {
+                'public', 'private' => $request->string('visibility')->toString(),
+                default => 'all',
+            }
+            : 'all';
 
         $recipes = Recipe::query()
             ->visibleToUser($userId)
@@ -34,6 +41,14 @@ class RecipeController extends Controller
                 'category',
                 'preparations' => fn ($query) => $query->forUser($userId)->with('ingredients.product'),
             ])
+            ->when(
+                $isAdmin && $visibility === 'public',
+                fn ($query) => $query->where(fn ($query) => $query->where('is_public', true)->orWhereNull('user_id')),
+            )
+            ->when(
+                $isAdmin && $visibility === 'private',
+                fn ($query) => $query->where('is_public', false)->whereNotNull('user_id'),
+            )
             ->when($request->filled('search'), function ($query) use ($request) {
                 $search = trim($request->string('search'));
                 $query->where('name', 'like', "%{$search}%");
@@ -70,7 +85,7 @@ class RecipeController extends Controller
 
         return view(
             'recipes.index',
-            compact('recipes', 'categories', 'activeStatus', 'sort', 'categoryId', 'favoritesOnly', 'totalCount', 'cookedCount')
+            compact('recipes', 'categories', 'activeStatus', 'sort', 'categoryId', 'favoritesOnly', 'visibility', 'totalCount', 'cookedCount')
         );
     }
 
