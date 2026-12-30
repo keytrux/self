@@ -17,7 +17,7 @@ class PreparationController extends Controller
     public function index(): View
     {
         $preparations = Preparation::query()
-            ->visibleToUser(auth()->id())
+            ->forUser(auth()->id())
             ->with(['recipe', 'ingredients.product', 'media'])
             ->orderByDesc('prepared_at')
             ->orderByDesc('id')

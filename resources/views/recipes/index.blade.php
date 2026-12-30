@@ -39,15 +39,17 @@
             Все ({{ $totalCount }})
         </a>
 
-        <a href="{{ route('recipes.index', array_merge(request()->except(['status', 'page']), ['status' => 'to_cook'])) }}"
-           class="rounded-full px-3 py-1 text-sm {{ $activeStatus === 'to_cook' ? 'bg-gray-900 text-white' : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50' }}">
-            📝 Хочу приготовить ({{ $totalCount - $cookedCount }})
-        </a>
+        @auth
+            <a href="{{ route('recipes.index', array_merge(request()->except(['status', 'page']), ['status' => 'to_cook'])) }}"
+               class="rounded-full px-3 py-1 text-sm {{ $activeStatus === 'to_cook' ? 'bg-gray-900 text-white' : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50' }}">
+                📝 Хочу приготовить ({{ $totalCount - $cookedCount }})
+            </a>
 
-        <a href="{{ route('recipes.index', array_merge(request()->except(['status', 'page']), ['status' => 'cooked'])) }}"
-           class="rounded-full px-3 py-1 text-sm {{ $activeStatus === 'cooked' ? 'bg-gray-900 text-white' : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50' }}">
-            ✓ Приготовлено ({{ $cookedCount }})
-        </a>
+            <a href="{{ route('recipes.index', array_merge(request()->except(['status', 'page']), ['status' => 'cooked'])) }}"
+               class="rounded-full px-3 py-1 text-sm {{ $activeStatus === 'cooked' ? 'bg-gray-900 text-white' : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50' }}">
+                ✓ Приготовлено ({{ $cookedCount }})
+            </a>
+        @endauth
 
         @if (auth()->check())
             <a href="{{ route('recipes.index', array_merge(request()->except(['favorites', 'page']), ['favorites' => $favoritesOnly ? 0 : 1])) }}"
