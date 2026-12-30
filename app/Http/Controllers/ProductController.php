@@ -38,25 +38,52 @@ class ProductController extends Controller
 
     public function index(Request $request): View
     {
-        $activeFilter = match ($request->string('filter')->toString()) {
-            'public', 'private', 'archived' => $request->string('filter')->toString(),
-            default => $request->boolean('include_archived') ? 'archived' : 'all',
-        };
+        $user = auth()->user();
+        $isAdmin = $user?->is_admin ?? false;
+        $includeArchived = $request->boolean('include_archived');
+
+        $activeFilter = $isAdmin
+            ? match ($request->string('filter')->toString()) {
+                'public', 'private', 'archived' => $request->string('filter')->toString(),
+                default => $includeArchived ? 'archived' : 'all',
+            }
+            : 'all';
 
         $products = Product::query()
-            ->visibleToUser(auth()->id())
+            ->visibleToUser($user?->id)
             ->when(
-                $activeFilter === 'archived',
-                fn ($query) => $query->where('is_active', false),
-                fn ($query) => $query->active(),
-            )
-            ->when(
-                $activeFilter === 'public',
-                fn ($query) => $query->where(fn ($query) => $query->where('is_public', true)->orWhereNull('user_id')),
-            )
-            ->when(
-                $activeFilter === 'private',
-                fn ($query) => $query->where('is_public', false)->whereNotNull('user_id'),
+                $isAdmin,
+                function ($query) use ($activeFilter) {
+                    $query
+                        ->when(
+                            $activeFilter === 'archived',
+                            fn ($query) => $query->where('is_active', false),
+                            fn ($query) => $query->active(),
+                        )
+                        ->when(
+                            $activeFilter === 'public',
+                            fn ($query) => $query->where(fn ($query) => $query->where('is_public', true)->orWhereNull('user_id')),
+                        )
+                        ->when(
+                            $activeFilter === 'private',
+                            fn ($query) => $query->where('is_public', false)->whereNotNull('user_id'),
+                        );
+                },
+                function ($query) use ($includeArchived, $user) {
+                    if ($includeArchived && $user !== null) {
+                        // Обычный пользователь может видеть только свои архивные продукты,
+                        // но не архивные продукты администратора или других пользователей.
+                        $query->where(function ($query) use ($user) {
+                            $query->where('is_active', true)
+                                ->orWhere(function ($query) use ($user) {
+                                    $query->where('is_active', false)
+                                        ->where('user_id', $user->id);
+                                });
+                        });
+                    } else {
+                        $query->active();
+                    }
+                },
             )
             ->when($request->filled('search'), function ($query) use ($request) {
                 $search = trim($request->string('search'));
@@ -169,7 +196,12 @@ class ProductController extends Controller
 
     public function show(Product $product): View
     {
-        abort_unless($product->isVisibleTo(auth()->user()), 404);
+        $user = auth()->user();
+        abort_unless($product->isVisibleTo($user), 404);
+
+        if (! $product->is_active && ! $product->isManagedBy($user)) {
+            abort(404);
+        }
 
         return view('products.show', compact('product'));
     }

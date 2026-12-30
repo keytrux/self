@@ -25,17 +25,21 @@
                 📷 Сканировать
             </button>
         </div>
-        <input type="hidden" name="filter" value="{{ $activeFilter }}">
+        @if (auth()->user()?->is_admin)
+            <input type="hidden" name="filter" value="{{ $activeFilter }}">
+        @endif
     </form>
 
-    <div class="mb-5 flex flex-wrap items-center gap-2">
-        @foreach (['all' => 'Все', 'public' => 'Публичные', 'private' => 'Непубличные', 'archived' => 'Архивные'] as $value => $label)
-            <a href="{{ route('products.index', array_merge(request()->except(['filter', 'page', 'include_archived']), ['filter' => $value])) }}"
-               class="rounded-full px-3 py-1 text-sm {{ $activeFilter === $value ? 'bg-gray-900 text-white' : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50' }}">
-                {{ $label }}
-            </a>
-        @endforeach
-    </div>
+    @if (auth()->user()?->is_admin)
+        <div class="mb-5 flex flex-wrap items-center gap-2">
+            @foreach (['all' => 'Все', 'public' => 'Публичные', 'private' => 'Непубличные', 'archived' => 'Архивные'] as $value => $label)
+                <a href="{{ route('products.index', array_merge(request()->except(['filter', 'page', 'include_archived']), ['filter' => $value])) }}"
+                   class="rounded-full px-3 py-1 text-sm {{ $activeFilter === $value ? 'bg-gray-900 text-white' : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50' }}">
+                    {{ $label }}
+                </a>
+            @endforeach
+        </div>
+    @endif
 
     <div id="products-results" data-search-results>
         @include('products._results')

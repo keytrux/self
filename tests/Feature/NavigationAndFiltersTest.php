@@ -163,4 +163,60 @@ class NavigationAndFiltersTest extends TestCase
             ->assertDontSee($public->name)
             ->assertDontSee($private->name);
     }
+
+    public function test_regular_user_does_not_see_product_filters_or_foreign_archived_products(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $other = User::factory()->create();
+        $user = User::factory()->create();
+
+        $adminPublicActive = $this->makeProduct($admin, 'Публичный активный админа', true, true);
+        $adminPublicArchived = $this->makeProduct($admin, 'Архивный публичный админа', true, false);
+        $otherActive = $this->makeProduct($other, 'Чужой личный активный', false, true);
+        $otherArchived = $this->makeProduct($other, 'Чужой личный архивный', false, false);
+        $ownActive = $this->makeProduct($user, 'Мой личный активный', false, true);
+        $ownArchived = $this->makeProduct($user, 'Мой личный архивный', false, false);
+
+        $this->actingAs($user)
+            ->get('/products')
+            ->assertOk()
+            ->assertSee($adminPublicActive->name)
+            ->assertSee($ownActive->name)
+            ->assertDontSee($adminPublicArchived->name)
+            ->assertDontSee($otherActive->name)
+            ->assertDontSee($otherArchived->name)
+            ->assertDontSee($ownArchived->name)
+            ->assertDontSee('Непубличные')
+            ->assertDontSee('Архивные');
+
+        $this->actingAs($user)
+            ->get('/products?filter=archived')
+            ->assertOk()
+            ->assertSee($adminPublicActive->name)
+            ->assertSee($ownActive->name)
+            ->assertDontSee($adminPublicArchived->name)
+            ->assertDontSee($ownArchived->name);
+
+        $this->actingAs($user)
+            ->get('/products?filter=public')
+            ->assertOk()
+            ->assertSee($adminPublicActive->name)
+            ->assertSee($ownActive->name)
+            ->assertDontSee($adminPublicArchived->name)
+            ->assertDontSee($otherActive->name);
+
+        $this->actingAs($user)
+            ->get('/products?include_archived=1')
+            ->assertOk()
+            ->assertSee($ownArchived->name)
+            ->assertSee($adminPublicActive->name)
+            ->assertSee($ownActive->name)
+            ->assertDontSee($adminPublicArchived->name)
+            ->assertDontSee($otherArchived->name);
+
+        $this->actingAs($user)->get("/products/{$adminPublicArchived->id}")->assertNotFound();
+        $this->actingAs($user)->get("/products/{$ownArchived->id}")->assertOk();
+        $this->actingAs($user)->get("/products/{$adminPublicActive->id}")->assertOk();
+        $this->get("/products/{$adminPublicArchived->id}")->assertNotFound();
+    }
 }
