@@ -38,9 +38,26 @@ class ProductController extends Controller
 
     public function index(Request $request): View
     {
+        $activeFilter = match ($request->string('filter')->toString()) {
+            'public', 'private', 'archived' => $request->string('filter')->toString(),
+            default => $request->boolean('include_archived') ? 'archived' : 'all',
+        };
+
         $products = Product::query()
             ->visibleToUser(auth()->id())
-            ->when($request->boolean('include_archived') === false, fn ($query) => $query->active())
+            ->when(
+                $activeFilter === 'archived',
+                fn ($query) => $query->where('is_active', false),
+                fn ($query) => $query->active(),
+            )
+            ->when(
+                $activeFilter === 'public',
+                fn ($query) => $query->where(fn ($query) => $query->where('is_public', true)->orWhereNull('user_id')),
+            )
+            ->when(
+                $activeFilter === 'private',
+                fn ($query) => $query->where('is_public', false)->whereNotNull('user_id'),
+            )
             ->when($request->filled('search'), function ($query) use ($request) {
                 $search = trim($request->string('search'));
 
@@ -58,7 +75,7 @@ class ProductController extends Controller
             return view('products._results', compact('products'));
         }
 
-        return view('products.index', compact('products'));
+        return view('products.index', compact('products', 'activeFilter'));
     }
 
     public function create(): View

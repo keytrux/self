@@ -25,17 +25,17 @@
                 📷 Сканировать
             </button>
         </div>
-        @if (request('include_archived'))
-            <input type="hidden" name="include_archived" value="1">
-        @endif
+        <input type="hidden" name="filter" value="{{ $activeFilter }}">
     </form>
 
-    <label class="mb-4 inline-flex items-center gap-2 text-sm text-gray-600 cursor-pointer">
-        <input type="checkbox" name="include_archived" value="1"
-               {{ request('include_archived') ? 'checked' : '' }}
-               onchange="window.location = '{{ route('products.index') }}' + (this.checked ? '?include_archived=1' : '')">
-        Показывать архивные продукты
-    </label>
+    <div class="mb-5 flex flex-wrap items-center gap-2">
+        @foreach (['all' => 'Все', 'public' => 'Публичные', 'private' => 'Непубличные', 'archived' => 'Архивные'] as $value => $label)
+            <a href="{{ route('products.index', array_merge(request()->except(['filter', 'page', 'include_archived']), ['filter' => $value])) }}"
+               class="rounded-full px-3 py-1 text-sm {{ $activeFilter === $value ? 'bg-gray-900 text-white' : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50' }}">
+                {{ $label }}
+            </a>
+        @endforeach
+    </div>
 
     <div id="products-results" data-search-results>
         @include('products._results')

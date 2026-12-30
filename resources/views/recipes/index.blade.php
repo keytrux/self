@@ -59,6 +59,18 @@
         @endif
     </div>
 
+    @if (auth()->user()?->is_admin)
+        <div class="mb-5 flex flex-wrap items-center gap-2">
+            <span class="text-sm text-gray-500">Доступ:</span>
+            @foreach (['all' => 'Все', 'public' => 'Публичные', 'private' => 'Непубличные'] as $value => $label)
+                <a href="{{ route('recipes.index', array_merge(request()->except(['visibility', 'page']), ['visibility' => $value])) }}"
+                   class="rounded-full px-3 py-1 text-sm {{ $visibility === $value ? 'bg-gray-900 text-white' : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50' }}">
+                    {{ $label }}
+                </a>
+            @endforeach
+        </div>
+    @endif
+
     <div class="mb-6 flex flex-wrap items-center justify-between gap-2">
         <span class="text-sm text-gray-500">Сортировка:</span>
         <div class="flex flex-wrap items-center gap-2">
